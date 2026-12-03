@@ -2,7 +2,7 @@
 
 Phased build order. Each phase has a goal, a task checklist, and acceptance gates referencing the golden scenarios in `docs/SPEC.md` §7. Check tasks off (`- [x]`) in the same commit that lands them.
 
-**Current status:** Phase 0–2 complete apart from the G8 end-to-end download check (needs `ffmpeg`). Phase 3 GUI is implemented; PyInstaller packaging is the remaining Phase 3 work.
+**Current status:** Phase 0–3 complete. The packaged build is verified (bundled ffmpeg + yt-dlp helper, self-test, GUI launch). The only unverified acceptance gate is G8's actual YouTube download, which this network blocks with a bot check; the failure path and cookie workaround are implemented and tested.
 
 ---
 
@@ -69,10 +69,10 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 - [x] Per-row checkboxes + Download all / Download selected; live per-song progress
 - [x] Retry failed button + Excluded tab with reasons
 - [x] Settings dialog bound to `config.py`
-- [ ] PyInstaller onedir build bundling ffmpeg; smoke-test the exe (ytsearch works post-freeze)
-- [ ] Release zip + install notes in README
+- [x] PyInstaller onedir build bundling ffmpeg + a `yt-dlp` helper; self-test and offscreen launch verified
+- [x] Release zip (`dist\ArtistCollector-win64.zip`) + install notes in README
 
-**Done when:** a non-technical user can install it and complete U1 and U2 without the CLI. *(GUI complete in source; packaging pending.)*
+**Done when:** a non-technical user can install it and complete U1 and U2 without the CLI. ✅ *(packaged build launches, self-test passes, helper + ffmpeg bundled)*
 
 ---
 

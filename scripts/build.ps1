@@ -1,4 +1,4 @@
-# Builds the desktop app with PyInstaller (onedir) including ffmpeg.
+# Builds the desktop app with PyInstaller (onedir) including ffmpeg and a yt-dlp helper.
 param(
     [string]$Python = ".\.venv\Scripts\python.exe",
     [switch]$Console
@@ -12,18 +12,44 @@ try {
 
     Write-Host "Installing PyInstaller..."
     & $Python -m pip install --quiet "pyinstaller>=6.6"
+    if ($LASTEXITCODE -ne 0) { throw "Could not install PyInstaller" }
 
     $ffmpeg = Join-Path $root "vendor\ffmpeg\bin\ffmpeg.exe"
     if (-not (Test-Path $ffmpeg)) {
         throw "ffmpeg.exe not found at $ffmpeg. Run scripts\fetch-ffmpeg.ps1 first."
     }
 
-    $mode = if ($Console) { @() } else { @("--windowed") }
+    Write-Host "Building the yt-dlp helper executable..."
+    $ytArguments = @(
+        "-m", "PyInstaller",
+        "--noconfirm", "--clean", "--onedir", "--console",
+        "--name", "yt-dlp",
+        "--collect-all", "yt_dlp",
+        "scripts\ytdlp_entry.py"
+    )
+    & $Python @ytArguments
+    if ($LASTEXITCODE -ne 0) { throw "yt-dlp helper build failed" }
 
-    & $Python -m PyInstaller --noconfirm --clean --onedir --name ArtistCollector `
-        --paths "src" --add-binary "$ffmpeg;." --collect-all yt_dlp `
-        --hidden-import "PySide6.QtCore" --hidden-import "PySide6.QtGui" `
-        --hidden-import "PySide6.QtWidgets" @mode "scripts\gui_entry.py"
+    Write-Host "Building Artist Collector..."
+    $arguments = @(
+        "-m", "PyInstaller",
+        "--noconfirm", "--clean", "--onedir",
+        "--name", "ArtistCollector",
+        "--paths", "src",
+        "--add-binary", "$ffmpeg;.",
+        "--hidden-import", "PySide6.QtCore",
+        "--hidden-import", "PySide6.QtGui",
+        "--hidden-import", "PySide6.QtWidgets"
+    )
+    if (-not $Console) { $arguments += "--windowed" }
+    $arguments += "scripts\gui_entry.py"
+
+    & $Python @arguments
+    if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
+
+    $helperTarget = Join-Path $root "dist\ArtistCollector\ytdlp"
+    if (Test-Path $helperTarget) { Remove-Item $helperTarget -Recurse -Force }
+    Copy-Item (Join-Path $root "dist\yt-dlp") $helperTarget -Recurse
 
     Write-Host ""
     Write-Host "Built: dist\ArtistCollector\ArtistCollector.exe"

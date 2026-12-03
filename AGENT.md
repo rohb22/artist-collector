@@ -86,6 +86,7 @@ src/artist_collector/
 tests/
   unit/
   golden/            # SPEC §7 acceptance scenarios, mocked externals
+scripts/             # build.ps1, fetch-ffmpeg.ps1, PyInstaller entry points
 docs/
 ```
 

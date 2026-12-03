@@ -11,7 +11,7 @@ Artist Collector is a Windows tool (CLI first, GUI later) that:
 5. Drops everything into `<Music>\Artist Collector\<Artist Name>\`, files named `Artist - Song.mp3`.
 6. Remembers what it already downloaded — re-runs are instant.
 
-> **Status: MVP.** CLI and desktop GUI are implemented and tested. Windows packaging (single `.exe`) is the next milestone. The docs remain the source of truth for behavior.
+> **Status: MVP complete.** CLI, desktop GUI, and a self-contained Windows build (`dist\ArtistCollector\`) are implemented and verified. The one environment-dependent caveat is YouTube's bot check (handled with browser-cookie support).
 
 | Document | What's inside |
 |---|---|
@@ -75,6 +75,16 @@ python -m venv .venv
 - **ffmpeg not found** — install ffmpeg (`winget install Gyan.FFmpeg`) or point `ARTIST_COLLECTOR_FFMPEG` at `ffmpeg.exe`. The packaged build bundles its own copy.
 - **Age-restricted videos** — not supported in v1; they are recorded as `AGE_RESTRICTED` failures.
 - **A song matched but the wrong version downloaded** — run `retry-failed` after lowering `--min-score`, or inspect the excluded report; the duration guardrail rejects mismatched lengths.
+
+## Packaged build (no Python needed)
+
+```powershell
+.\scripts\fetch-ffmpeg.ps1   # downloads a portable ffmpeg into vendor\
+.\scripts\build.ps1          # builds dist\ArtistCollector\ (bundles yt-dlp + ffmpeg)
+.\dist\ArtistCollector\ArtistCollector.exe
+```
+
+The folder is self-contained — Python, PySide6, yt-dlp and ffmpeg are all bundled. A zipped build is written to `dist\ArtistCollector-win64.zip`.
 
 ## Legal note
 

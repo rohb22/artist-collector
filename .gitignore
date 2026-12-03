@@ -27,6 +27,9 @@ output/
 # Local packaging inputs (portable ffmpeg is fetched by scripts/fetch-ffmpeg.ps1)
 vendor/
 
+# PyInstaller spec files (the build is fully scripted in scripts/build.ps1)
+*.spec
+
 # OS
 Thumbs.db
 .DS_Store

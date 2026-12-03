@@ -66,12 +66,27 @@ class Downloader:
             args += ["--cookies", self._cookies_file]
         return args
 
+    def _ytdlp_command(self) -> list[str]:
+        """Command prefix for yt-dlp: python module in dev, bundled helper when frozen."""
+        if not getattr(sys, "frozen", False):
+            return [self._python, "-m", "yt_dlp"]
+        base = Path(sys.executable).parent
+        candidates = [base / "ytdlp" / "yt-dlp.exe", base / "yt-dlp.exe"]
+        meipass = getattr(sys, "_MEIPASS", None)
+        if meipass:
+            candidates.append(Path(meipass) / "yt-dlp.exe")
+        for candidate in candidates:
+            if candidate.is_file():
+                return [str(candidate)]
+        raise DownloadError(
+            FailureReason.UNAVAILABLE,
+            "The bundled yt-dlp helper is missing. Reinstall Artist Collector.",
+        )
+
     def search(self, artist: str, title: str, depth: int = 5) -> list[Candidate]:
         query = f"ytsearch{depth}:{artist} {title} audio"
         cmd = [
-            self._python,
-            "-m",
-            "yt_dlp",
+            *self._ytdlp_command(),
             query,
             "--flat-playlist",
             "--dump-single-json",
@@ -136,9 +151,7 @@ class Downloader:
         template = str(destination.parent / f"{destination.stem}.%(ext)s")
         url = f"https://www.youtube.com/watch?v={candidate.video_id}"
         cmd = [
-            self._python,
-            "-m",
-            "yt_dlp",
+            *self._ytdlp_command(),
             "--no-playlist",
             "-x",
             "--audio-format",
