@@ -4,7 +4,7 @@ import sys
 from collections.abc import Callable
 from pathlib import Path
 
-from PySide6.QtCore import Qt, QThread, QUrl, Signal
+from PySide6.QtCore import Qt, QThread, QTimer, QUrl, Signal
 from PySide6.QtGui import QBrush, QColor, QDesktopServices
 from PySide6.QtWidgets import (
     QAbstractItemView,
@@ -34,7 +34,7 @@ from PySide6.QtWidgets import (
 )
 
 from ..config import Config, state_path
-from ..download.fetch import find_ffmpeg, js_runtime_warning
+from ..download.fetch import Downloader, find_ffmpeg, js_runtime_warning
 from ..filter.dedupe import CanonicalResult
 from ..library.browsers import installed_browsers
 from ..library.paths import artist_folder, plan_targets
@@ -42,6 +42,7 @@ from ..library.report import write_report
 from ..library.state import StateDB
 from ..models import Artist, CanonicalSong, ExclusionReason
 from ..pipeline import DownloadOutcome, Pipeline
+from ..runtime import ensure_runtime, runtime_ready
 
 KEEP_TITLES: dict[ExclusionReason, str] = {
     ExclusionReason.REMIX: "Remixes",
@@ -102,6 +103,75 @@ class JobThread(QThread):
             self.failed.emit(str(exc))
             return
         self.succeeded.emit(result)
+
+
+class SetupDialog(QDialog):
+    """First-run download of the portable runtime (yt-dlp + ffmpeg)."""
+
+    def __init__(self, parent: QWidget | None = None) -> None:
+        super().__init__(parent)
+        self.setWindowTitle("Artist Collector — first-time setup")
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        self.setWindowFlag(Qt.WindowType.WindowCloseButtonHint, False)
+        self.setMinimumWidth(500)
+        self._ok: bool | None = None
+        self._error = ""
+
+        label = QLabel(
+            "Setting up once (about 110 MB total): downloading yt-dlp and ffmpeg.\n"
+            "They are stored in your local app data folder and reused on every launch."
+        )
+        label.setWordWrap(True)
+        self.bar = QProgressBar()
+        self.bar.setRange(0, 0)
+        self.detail = QLabel("Preparing…")
+        self.detail.setObjectName("summaryLabel")
+
+        layout = QVBoxLayout(self)
+        layout.addWidget(label)
+        layout.addWidget(self.bar)
+        layout.addWidget(self.detail)
+
+        self._thread = JobThread(
+            lambda worker: ensure_runtime(
+                progress=lambda name, done, total: worker.progress.emit(done, total, name)
+            )
+        )
+        self._thread.progress.connect(self._on_progress)
+        self._thread.succeeded.connect(self._on_succeeded)
+        self._thread.failed.connect(self._on_failed)
+        self._thread.finished.connect(self._on_finished)
+        self._thread.finished.connect(self._thread.deleteLater)
+        self._thread.start()
+
+    def _on_progress(self, done: int, total: int, name: str) -> None:
+        megabytes = done // (1 << 20)
+        if total > 0:
+            self.detail.setText(
+                f"Downloading {name}… {megabytes} MB of {total // (1 << 20)} MB"
+            )
+            self.bar.setRange(0, total)
+            self.bar.setValue(min(done, total))
+        else:
+            self.detail.setText(f"Downloading {name}… {megabytes} MB")
+
+    def _on_succeeded(self, _result: object) -> None:
+        self._ok = True
+
+    def _on_failed(self, message: str) -> None:
+        self._ok = False
+        self._error = message
+
+    def _on_finished(self) -> None:
+        if self._ok:
+            self.accept()
+            return
+        QMessageBox.critical(
+            self,
+            "Setup failed",
+            "Could not install the runtime:\n\n" + (self._error or "Unknown error"),
+        )
+        self.reject()
 
 
 class SettingsDialog(QDialog):
@@ -243,6 +313,18 @@ class MainWindow(QMainWindow):
         warning = js_runtime_warning()
         if warning:
             self.status_label.setText(warning)
+        if _runtime_missing():
+            self.status_label.setText("First-time setup required — downloading runtime…")
+            QTimer.singleShot(0, self._run_setup)
+
+    def _run_setup(self) -> None:
+        if runtime_ready():
+            return
+        dialog = SetupDialog(self)
+        if dialog.exec() == QDialog.DialogCode.Accepted:
+            self.status_label.setText("Runtime installed. Ready.")
+        else:
+            self.status_label.setText("Runtime setup failed — downloads are unavailable.")
 
     # -- UI construction ---------------------------------------------------
 
@@ -709,6 +791,17 @@ def _fmt_duration(seconds: int | None) -> str:
     if not seconds:
         return "—"
     return f"{seconds // 60}:{seconds % 60:02d}"
+
+
+def _runtime_missing() -> bool:
+    """True when a frozen build has neither a bundled nor a downloaded runtime."""
+    if not getattr(sys, "frozen", False):
+        return False
+    try:
+        Downloader()._ytdlp_command()
+    except Exception:
+        return True
+    return find_ffmpeg() is None
 
 
 def launch() -> None:

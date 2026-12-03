@@ -11,7 +11,7 @@ Artist Collector is a Windows tool (CLI first, GUI later) that:
 5. Drops everything into `<Music>\Artist Collector\<Artist Name>\`, files named `Artist - Song.mp3`.
 6. Remembers what it already downloaded — re-runs are instant.
 
-> **Status: MVP complete.** CLI, desktop GUI, and a self-contained Windows build are verified end-to-end: real download, ID3 tags, cover art, and re-run skipping.
+> **Status: MVP + portable exe.** CLI, desktop GUI, folder build, and a single-file portable `ArtistCollector.exe` are verified end-to-end: lone-file launch → one-time runtime bootstrap → real download with ID3 tags, cover art, and re-run skipping.
 
 | Document | What's inside |
 |---|---|
@@ -71,20 +71,34 @@ python -m venv .venv
 
 ## Troubleshooting
 
-- **`BOT_CHECK` / "Sign in to confirm you're not a bot"** — current yt-dlp needs its JavaScript challenge runtime (the `yt-dlp[default]` extra, which this project depends on and the packaged build bundles). If verification still appears, retry with browser cookies: the GUI offers one click ("Retry using cookies from Edge"), or run `--cookies-from-browser edge` / pass `--cookies path\to\cookies.txt`.
+- **"Failed to load Python DLL" / "can't find python314.dll"** — you're running the *folder* build without its files: don't run the exe from inside the zip, and don't copy just `ArtistCollector.exe`. Extract the whole folder, or use `dist\portable\ArtistCollector.exe` (the single-file build).
+- **First run is downloading ~110 MB** — that's the one-time portable runtime (yt-dlp + ffmpeg). It's stored in `%LOCALAPPDATA%\ArtistCollector\runtime\` and only happens once.
+- **`BOT_CHECK` / "Sign in to confirm you're not a bot"** — current yt-dlp needs its JavaScript challenge runtime (the `yt-dlp[default]` extra, which this project depends on and both builds bundle). If verification still appears, retry with browser cookies: the GUI offers one click ("Retry using cookies from Edge"), or run `--cookies-from-browser edge` / pass `--cookies path\to\cookies.txt`.
 - **ffmpeg not found** — install ffmpeg (`winget install Gyan.FFmpeg`) or point `ARTIST_COLLECTOR_FFMPEG` at `ffmpeg.exe`. The packaged build bundles its own copy.
 - **Age-restricted videos** — not supported in v1; they are recorded as `AGE_RESTRICTED` failures.
 - **A song matched but the wrong version downloaded** — run `retry-failed` after lowering `--min-score`, or inspect the excluded report; the duration guardrail rejects mismatched lengths.
 
-## Packaged build (no Python needed)
+## Portable app
+
+### Single portable exe (easiest)
+
+`dist\portable\ArtistCollector.exe` — **one file, no installer, no Python**. Copy it anywhere and double-click it.
+
+On first launch it downloads a one-time runtime (about 110 MB: yt-dlp + ffmpeg) into `%LOCALAPPDATA%\ArtistCollector\runtime\` and reuses it on every later launch. That's the only setup step; nothing is installed system-wide.
+
+### Portable folder (fully offline bundle)
+
+`dist\ArtistCollector-win64.zip` — extract the whole folder and run `ArtistCollector.exe`. ffmpeg and yt-dlp are already inside, so there is no first-run download.
+
+> Don't run the exe from inside the zip and don't copy it out of its folder — this build needs the files next to it, and Windows will otherwise report a missing Python DLL. Use the single portable exe if you want a copy-anywhere file.
+
+### Building them
 
 ```powershell
-.\scripts\fetch-ffmpeg.ps1   # downloads a portable ffmpeg into vendor\
-.\scripts\build.ps1          # builds dist\ArtistCollector\ (bundles yt-dlp + ffmpeg)
-.\dist\ArtistCollector\ArtistCollector.exe
+.\scripts\build-portable.ps1   # dist\portable\ArtistCollector.exe (single file)
+.\scripts\fetch-ffmpeg.ps1     # one-time, for the folder build
+.\scripts\build.ps1            # dist\ArtistCollector\ (folder build)
 ```
-
-The folder is self-contained — Python, PySide6, yt-dlp and ffmpeg are all bundled. A zipped build is written to `dist\ArtistCollector-win64.zip`.
 
 ## Legal note
 

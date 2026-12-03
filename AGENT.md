@@ -76,6 +76,7 @@ src/artist_collector/
   __init__.py
   models.py          # typed domain models
   config.py          # config file + CLI flag mapping
+  runtime.py         # portable runtime bootstrap (yt-dlp + ffmpeg) for the onefile build
   resolver/          # artist name -> MusicBrainz artist (disambiguation)
   discography/       # MusicBrainz release-groups -> releases -> raw tracks
   filter/            # title normalizer, qualifier classifier, deduper
@@ -87,7 +88,7 @@ src/artist_collector/
 tests/
   unit/
   golden/            # SPEC §7 acceptance scenarios, mocked externals
-scripts/             # build.ps1, fetch-ffmpeg.ps1, PyInstaller entry points
+scripts/             # build.ps1 (folder), build-portable.ps1 (onefile), fetch-ffmpeg.ps1, entry points
 docs/
 ```
 

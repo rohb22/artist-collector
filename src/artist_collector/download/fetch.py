@@ -14,6 +14,7 @@ from pathlib import Path
 from mutagen.id3 import APIC, ID3, TALB, TDRC, TIT2, TPE1
 
 from ..models import CanonicalSong, FailureReason
+from ..runtime import runtime_ffmpeg, runtime_ytdlp
 from .search import Candidate
 
 logger = logging.getLogger(__name__)
@@ -41,6 +42,9 @@ def find_ffmpeg() -> Path | None:
         bundled = Path(bundle_root) / "ffmpeg.exe"
         if bundled.is_file():
             return bundled
+    portable = runtime_ffmpeg()
+    if portable.is_file():
+        return portable
     located = shutil.which("ffmpeg")
     return Path(located) if located else None
 
@@ -90,7 +94,11 @@ class Downloader:
         if not getattr(sys, "frozen", False):
             return [self._python, "-m", "yt_dlp"]
         base = Path(sys.executable).parent
-        candidates = [base / "ytdlp" / "yt-dlp.exe", base / "yt-dlp.exe"]
+        candidates = [
+            base / "ytdlp" / "yt-dlp.exe",
+            base / "yt-dlp.exe",
+            runtime_ytdlp(),
+        ]
         meipass = getattr(sys, "_MEIPASS", None)
         if meipass:
             candidates.append(Path(meipass) / "yt-dlp.exe")

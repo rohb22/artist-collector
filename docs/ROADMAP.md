@@ -2,7 +2,7 @@
 
 Phased build order. Each phase has a goal, a task checklist, and acceptance gates referencing the golden scenarios in `docs/SPEC.md` §7. Check tasks off (`- [x]`) in the same commit that lands them.
 
-**Current status:** Phase 0–3 complete, including golden scenario G8 verified end-to-end (real download with bundled JS runtime, ID3 tags and cover art, re-run skip). Remaining: Phase 4 (songwriter mode) and optional polish.
+**Current status:** Phases 0–3b complete: CLI, GUI, the folder build, and the single-file portable exe are all verified end-to-end (G8 green; portable exe: lone-file copy → first-run runtime bootstrap → real download). Remaining: Phase 4 (songwriter mode) and optional polish.
 
 ---
 
@@ -73,6 +73,19 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 - [x] Release zip (`dist\ArtistCollector-win64.zip`) + install notes in README
 
 **Done when:** a non-technical user can install it and complete U1 and U2 without the CLI. ✅ *(packaged build launches, self-test passes, helper + ffmpeg bundled)*
+
+---
+
+## Phase 3b — Single portable exe
+
+**Goal:** one copy-anywhere `.exe` with no installer and no first-run folder setup.
+
+- [x] `runtime.py` — resolved data dir, bootstrap download of official `yt-dlp.exe` + portable ffmpeg with progress callbacks
+- [x] GUI first-run setup dialog with live progress; downloads land in `%LOCALAPPDATA%\ArtistCollector\runtime\`
+- [x] `download/fetch.py` discovers runtime ffmpeg/yt-dlp (bundled → runtime → PATH)
+- [x] `scripts/build-portable.ps1` — PyInstaller **onefile, windowed**
+- [x] Verified: lone exe copied to an empty folder, fresh data dir, bootstrap + real download, GUI launch
+- [ ] Optional: code signing to remove SmartScreen warnings
 
 ---
 
