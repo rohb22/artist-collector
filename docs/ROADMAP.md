@@ -2,7 +2,7 @@
 
 Phased build order. Each phase has a goal, a task checklist, and acceptance gates referencing the golden scenarios in `docs/SPEC.md` §7. Check tasks off (`- [x]`) in the same commit that lands them.
 
-**Current status:** Phase 0–3 complete. The packaged build is verified (bundled ffmpeg + yt-dlp helper, self-test, GUI launch). The only unverified acceptance gate is G8's actual YouTube download, which this network blocks with a bot check; the failure path and cookie workaround are implemented and tested.
+**Current status:** Phase 0–3 complete, including golden scenario G8 verified end-to-end (real download with bundled JS runtime, ID3 tags and cover art, re-run skip). Remaining: Phase 4 (songwriter mode) and optional polish.
 
 ---
 
@@ -38,9 +38,9 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 - [x] `library/` — state DB schema (ARCHITECTURE §4), skip-existing, end-of-run report
 - [x] `cli.py` — `search` + `download` commands, Rich table, live progress, exit codes (SPEC F8)
 - [x] Golden scenarios G2, G3, G4 pass on mocked fixtures
-- [ ] G8 manually verified on Windows (needs `ffmpeg`; conversion not yet exercised end-to-end)
+- [x] G8 verified end-to-end on Windows (real download, ID3 + cover art, re-run skip)
 
-**Done when:** G2–G4 + G8 pass and a real ~30-song artist downloads end-to-end on Windows. *(Code complete; G8 pending an ffmpeg-equipped machine.)*
+**Done when:** G2–G4 + G8 pass and a real ~30-song artist downloads end-to-end on Windows. ✅
 
 ---
 
@@ -57,7 +57,7 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 - [x] Golden scenarios G1, G5–G7, G9–G11 automated with fixtures
 - [x] Report file written per SPEC F6; exit codes per F8
 
-**Done when:** G1–G11 all green in CI-runnable form. *(G1, G5–G7 and G9–G11 are green; G8 awaits a real download on an ffmpeg-equipped machine.)*
+**Done when:** G1–G11 all green in CI-runnable form. ✅
 
 ---
 

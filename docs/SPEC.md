@@ -193,7 +193,7 @@ Rules of application:
 
 **Failure taxonomy (recorded, never crashes the run):** `NO_MATCH`, `GEOBLOCKED`, `UNAVAILABLE`, `AGE_RESTRICTED` (known limitation, documented), `BOT_CHECK` (YouTube sign-in verification; fix with cookies), `NETWORK`, `CONVERT_ERROR`. One song failing never stops the others.
 
-**Bot checks:** YouTube intermittently demands "sign in to confirm you're not a bot". The downloader supports loading cookies from a browser (`--cookies-from-browser edge`) or a `cookies.txt` file, records the failure as `BOT_CHECK`, and prints that guidance. Cookies are only used for YouTube requests.
+**Bot checks:** yt-dlp needs its JavaScript challenge runtime to pass YouTube's client verification. The project depends on `yt-dlp[default]` (which pulls `yt-dlp-ejs`) and the packaged build bundles it in the helper executable. Without it, yt-dlp falls back to a minimal client set and YouTube answers with "sign in to confirm you're not a bot". If a `BOT_CHECK` still occurs (e.g. unusual IP), the failure is recorded with that reason, the GUI offers a one-click retry using auto-detected browser cookies, and the CLI prints the exact `--cookies-from-browser` retry command. Cookies are only ever used for YouTube requests.
 
 **Acceptance:** For `Daft Punk – Around the World` (metadata duration ~7:07), a 10-minute live upload is rejected by the duration guardrail even if it ranks first on title. For any song, no playlist video is ever downloaded.
 

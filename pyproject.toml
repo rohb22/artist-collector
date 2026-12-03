@@ -11,7 +11,7 @@ requires-python = ">=3.11"
 authors = [{ name = "Artist Collector contributors" }]
 license = { text = "MIT" }
 dependencies = [
-    "yt-dlp>=2024.8.6",
+    "yt-dlp[default,curl-cffi]>=2026.11.23",
     "musicbrainzngs>=0.7.1",
     "mutagen>=1.47.0",
     "typer>=0.12.3",

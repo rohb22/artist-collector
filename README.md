@@ -11,7 +11,7 @@ Artist Collector is a Windows tool (CLI first, GUI later) that:
 5. Drops everything into `<Music>\Artist Collector\<Artist Name>\`, files named `Artist - Song.mp3`.
 6. Remembers what it already downloaded — re-runs are instant.
 
-> **Status: MVP complete.** CLI, desktop GUI, and a self-contained Windows build (`dist\ArtistCollector\`) are implemented and verified. The one environment-dependent caveat is YouTube's bot check (handled with browser-cookie support).
+> **Status: MVP complete.** CLI, desktop GUI, and a self-contained Windows build are verified end-to-end: real download, ID3 tags, cover art, and re-run skipping.
 
 | Document | What's inside |
 |---|---|
@@ -71,7 +71,7 @@ python -m venv .venv
 
 ## Troubleshooting
 
-- **`BOT_CHECK` / "Sign in to confirm you're not a bot"** — YouTube sometimes demands verification. Sign in to YouTube in Edge or Chrome, then run with `--cookies-from-browser edge` (or set it in the GUI settings). Alternatively export `cookies.txt` and pass `--cookies path\to\cookies.txt`.
+- **`BOT_CHECK` / "Sign in to confirm you're not a bot"** — current yt-dlp needs its JavaScript challenge runtime (the `yt-dlp[default]` extra, which this project depends on and the packaged build bundles). If verification still appears, retry with browser cookies: the GUI offers one click ("Retry using cookies from Edge"), or run `--cookies-from-browser edge` / pass `--cookies path\to\cookies.txt`.
 - **ffmpeg not found** — install ffmpeg (`winget install Gyan.FFmpeg`) or point `ARTIST_COLLECTOR_FFMPEG` at `ffmpeg.exe`. The packaged build bundles its own copy.
 - **Age-restricted videos** — not supported in v1; they are recorded as `AGE_RESTRICTED` failures.
 - **A song matched but the wrong version downloaded** — run `retry-failed` after lowering `--min-score`, or inspect the excluded report; the duration guardrail rejects mismatched lengths.

@@ -19,12 +19,13 @@ from rich.progress import (
 from rich.table import Table
 
 from .config import Config, logs_dir, parse_keep, state_path
-from .download.fetch import find_ffmpeg
+from .download.fetch import find_ffmpeg, js_runtime_warning
 from .filter.dedupe import CanonicalResult
+from .library.browsers import installed_browsers
 from .library.paths import artist_folder, plan_targets
 from .library.report import write_report
 from .library.state import StateDB
-from .models import Artist, CanonicalSong, ExcludedTrack
+from .models import Artist, CanonicalSong, ExcludedTrack, FailureReason
 from .pipeline import DownloadOutcome, Pipeline
 from .resolver import ArtistNotFound
 from .selection import parse_selection
@@ -62,6 +63,10 @@ def _bootstrap() -> None:
         )
     except OSError:
         pass
+
+    warning = js_runtime_warning()
+    if warning:
+        err_console.print(f"[yellow]{warning}[/]")
 
 
 # --------------------------------------------------------------------------- #
@@ -393,6 +398,20 @@ def _finish(cfg: Config, artist: Artist, outcomes: list[DownloadOutcome]) -> Non
         console.print("[red]Failures:[/]")
         for item in failed:
             console.print(f"  - {item.song.title} — {item.error}")
+        bot_checks = [
+            item
+            for item in failed
+            if FailureReason.BOT_CHECK.value in (item.error or "")
+        ]
+        if bot_checks and not (cfg.cookies_from_browser or cfg.cookies_file):
+            browsers = installed_browsers()
+            if browsers:
+                console.print(
+                    "[yellow]YouTube asked for verification.[/] Retry just the failed"
+                    " songs with:"
+                    f'\n  artist-collector retry-failed "{artist.name}"'
+                    f" --cookies-from-browser {browsers[0]}"
+                )
 
     lines = [
         f"Downloaded: {len(done)}",

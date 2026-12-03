@@ -34,8 +34,9 @@ from PySide6.QtWidgets import (
 )
 
 from ..config import Config, state_path
-from ..download.fetch import find_ffmpeg
+from ..download.fetch import find_ffmpeg, js_runtime_warning
 from ..filter.dedupe import CanonicalResult
+from ..library.browsers import installed_browsers
 from ..library.paths import artist_folder, plan_targets
 from ..library.report import write_report
 from ..library.state import StateDB
@@ -140,14 +141,19 @@ class SettingsDialog(QDialog):
         form.addRow("Parallel downloads", self.concurrency_spin)
 
         self.browser_combo = QComboBox()
-        self.browser_combo.addItems(
-            ["", "edge", "chrome", "firefox", "brave", "chromium", "opera", "vivaldi"]
-        )
-        if cfg.cookies_from_browser in [
-            self.browser_combo.itemText(index)
-            for index in range(self.browser_combo.count())
-        ]:
-            self.browser_combo.setCurrentText(cfg.cookies_from_browser)
+        self.browser_combo.addItem("", "")
+        detected = installed_browsers()
+        ordered = detected + [
+            name
+            for name in ("edge", "chrome", "firefox", "brave", "chromium", "opera", "vivaldi")
+            if name not in detected
+        ]
+        for name in ordered:
+            label = name.title() + (" (detected)" if name in detected else "")
+            self.browser_combo.addItem(label, name)
+        index = self.browser_combo.findData(cfg.cookies_from_browser)
+        if index >= 0:
+            self.browser_combo.setCurrentIndex(index)
         form.addRow("YouTube cookies from browser", self.browser_combo)
 
         cookies_row = QHBoxLayout()
@@ -204,7 +210,7 @@ class SettingsDialog(QDialog):
         cfg.search_depth = self.depth_spin.value()
         cfg.min_score = self.score_spin.value()
         cfg.concurrency = self.concurrency_spin.value()
-        cfg.cookies_from_browser = self.browser_combo.currentText().strip()
+        cfg.cookies_from_browser = self.browser_combo.currentData() or ""
         cfg.cookies_file = self.cookies_edit.text().strip()
         cfg.keep = {
             reason for reason, box in self.keep_boxes.items() if box.isChecked()
@@ -234,6 +240,9 @@ class MainWindow(QMainWindow):
         self._build_ui()
         self._set_busy(False)
         self._update_summary()
+        warning = js_runtime_warning()
+        if warning:
+            self.status_label.setText(warning)
 
     # -- UI construction ---------------------------------------------------
 
@@ -615,6 +624,32 @@ class MainWindow(QMainWindow):
                 pass
 
         if failed:
+            bot_failures = [item for item in failed if "BOT_CHECK" in (item.error or "")]
+            if bot_failures and not (
+                self.cfg.cookies_from_browser or self.cfg.cookies_file
+            ):
+                browsers = installed_browsers()
+                if browsers:
+                    browser = browsers[0]
+                    answer = QMessageBox.question(
+                        self,
+                        "YouTube asked for verification",
+                        "YouTube wants to verify the client.\n\n"
+                        f"Retry the failed songs using cookies from {browser.title()}?"
+                        "\n(Only YouTube cookies are read.)",
+                        QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                        QMessageBox.StandardButton.Yes,
+                    )
+                    if answer == QMessageBox.StandardButton.Yes:
+                        self.cfg.cookies_from_browser = browser
+                        try:
+                            self.cfg.save()
+                        except OSError:
+                            pass
+                        self.pipeline = Pipeline(self.cfg, self.state)
+                        self._download([item.song for item in bot_failures])
+                        return
+
             listing = "\n".join(
                 f"• {item.song.title} — {item.error}" for item in failed[:10]
             )

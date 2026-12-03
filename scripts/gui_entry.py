@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 
 
@@ -14,7 +15,18 @@ def _selftest() -> int:
         helper = Path(Downloader()._ytdlp_command()[0])
     except Exception:
         return 1
-    return 0 if helper.is_file() else 1
+    if not helper.is_file():
+        return 1
+    try:
+        proc = subprocess.run(
+            [str(helper), "--version"],
+            capture_output=True,
+            timeout=120,
+            creationflags=subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0,
+        )
+    except (OSError, subprocess.TimeoutExpired):
+        return 1
+    return 0 if proc.returncode == 0 else 1
 
 
 if "--selftest" in sys.argv:

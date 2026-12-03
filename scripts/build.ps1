@@ -25,6 +25,8 @@ try {
         "--noconfirm", "--clean", "--onedir", "--console",
         "--name", "yt-dlp",
         "--collect-all", "yt_dlp",
+        "--hidden-import", "yt_dlp_ejs",
+        "--collect-all", "curl_cffi",
         "scripts\ytdlp_entry.py"
     )
     & $Python @ytArguments

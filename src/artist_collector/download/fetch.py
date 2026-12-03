@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import importlib.util
 import json
 import logging
 import os
@@ -19,6 +20,7 @@ logger = logging.getLogger(__name__)
 
 _COVER_URL = "https://coverartarchive.org/release-group/{rg_id}/front-500"
 _TAG_UA = {"User-Agent": "ArtistCollector/0.1 ( https://github.com/artist-collector )"}
+_NO_WINDOW = subprocess.CREATE_NO_WINDOW if sys.platform == "win32" else 0
 
 
 class DownloadError(Exception):
@@ -41,6 +43,23 @@ def find_ffmpeg() -> Path | None:
             return bundled
     located = shutil.which("ffmpeg")
     return Path(located) if located else None
+
+
+def js_runtime_available() -> bool:
+    """True when yt-dlp can solve YouTube's JS challenges (EJS module or Deno)."""
+    if shutil.which("deno"):
+        return True
+    return importlib.util.find_spec("yt_dlp_ejs") is not None
+
+
+def js_runtime_warning() -> str | None:
+    """Developer-facing warning; packaged builds bundle the runtime in the helper."""
+    if getattr(sys, "frozen", False) or js_runtime_available():
+        return None
+    return (
+        "The YouTube JS challenge runtime is missing. Install the default yt-dlp extras:"
+        ' pip install -U "yt-dlp[default]"'
+    )
 
 
 class Downloader:
@@ -102,6 +121,7 @@ class Downloader:
                 encoding="utf-8",
                 errors="replace",
                 timeout=self._search_timeout,
+                creationflags=_NO_WINDOW,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise DownloadError(FailureReason.NETWORK, f"search failed: {exc}") from exc
@@ -176,6 +196,7 @@ class Downloader:
                 encoding="utf-8",
                 errors="replace",
                 timeout=600,
+                creationflags=_NO_WINDOW,
             )
         except (OSError, subprocess.TimeoutExpired) as exc:
             raise DownloadError(FailureReason.NETWORK, f"download failed: {exc}") from exc
@@ -183,11 +204,15 @@ class Downloader:
         if proc.returncode != 0:
             reason = _classify_error(proc.stderr)
             if reason is FailureReason.BOT_CHECK:
+                warning = js_runtime_warning()
+                hint = (
+                    warning
+                    if warning
+                    else "Retry with --cookies-from-browser edge (or chrome/firefox),"
+                    " or pass a cookies.txt file with --cookies."
+                )
                 raise DownloadError(
-                    reason,
-                    "YouTube asked to verify this client (bot check). Retry with"
-                    " --cookies-from-browser edge (or chrome/firefox), or pass a"
-                    " cookies.txt file with --cookies.",
+                    reason, f"YouTube asked to verify this client (bot check). {hint}"
                 )
             raise DownloadError(reason, _tail(proc.stderr))
 
