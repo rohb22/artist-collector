@@ -65,10 +65,46 @@ def _smoke_download() -> int:
     return 0 if path.exists() and path.stat().st_size > 100_000 else 1
 
 
+def _cart_smoke() -> int:
+    from artist_collector.config import Config
+    from artist_collector.library.paths import plan_cart_targets
+    from artist_collector.library.state import StateDB
+    from artist_collector.models import CartSong
+    from artist_collector.pipeline import Pipeline
+
+    base = Path(tempfile.mkdtemp(prefix="ac-cart-smoke-"))
+    state = StateDB(base / "lib.db")
+    try:
+        cfg = Config(output_root=base / "out", concurrency=1)
+        pipeline = Pipeline(cfg, state)
+        items = [
+            CartSong(
+                id="smoke-cart",
+                artist_name="Men I Trust",
+                norm_key="5am waltz",
+                title="5AM Waltz",
+                duration_s=108,
+                source="manual",
+                youtube_id="YvUsIq7mvjo",
+            )
+        ]
+        targets = plan_cart_targets(cfg.output_root, items)
+        outcomes = pipeline.download_cart(items, targets)
+        if not outcomes or not outcomes[0].ok or outcomes[0].path is None:
+            return 1
+        return 0 if outcomes[0].path.exists() else 1
+    except Exception:
+        return 1
+    finally:
+        state.close()
+
+
 if "--bootstrap" in sys.argv:
     sys.exit(_bootstrap())
 if "--smoke-download" in sys.argv:
     sys.exit(_smoke_download())
+if "--cart-smoke" in sys.argv:
+    sys.exit(_cart_smoke())
 if "--selftest" in sys.argv:
     sys.exit(_selftest())
 

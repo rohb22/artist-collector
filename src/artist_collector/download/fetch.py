@@ -10,12 +10,13 @@ import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
+from typing import Any
 
 from mutagen.id3 import APIC, ID3, TALB, TDRC, TIT2, TPE1
 
 from ..models import CanonicalSong, FailureReason
 from ..runtime import runtime_ffmpeg, runtime_ytdlp
-from .search import Candidate
+from .search import Candidate, youtube_video_id
 
 logger = logging.getLogger(__name__)
 
@@ -111,7 +112,11 @@ class Downloader:
         )
 
     def search(self, artist: str, title: str, depth: int = 5) -> list[Candidate]:
-        query = f"ytsearch{depth}:{artist} {title} audio"
+        return self.search_text(f"{artist} {title} audio", depth)
+
+    def search_text(self, text: str, depth: int = 5) -> list[Candidate]:
+        """Free-text YouTube search (used by the manual "add song" flow)."""
+        query = f"ytsearch{depth}:{text}"
         cmd = [
             *self._ytdlp_command(),
             query,
@@ -145,22 +150,52 @@ class Downloader:
 
         candidates: list[Candidate] = []
         for entry in payload.get("entries") or []:
-            if not entry:
-                continue
-            video_id = entry.get("id")
-            if not video_id:
-                continue
-            duration = entry.get("duration")
-            candidates.append(
-                Candidate(
-                    video_id=str(video_id),
-                    title=str(entry.get("title") or ""),
-                    duration_s=round(float(duration)) if duration else None,
-                    channel=str(entry.get("channel") or entry.get("uploader") or ""),
-                    view_count=int(entry["view_count"]) if entry.get("view_count") else None,
-                )
-            )
+            candidate = _candidate_from_entry(entry)
+            if candidate is not None:
+                candidates.append(candidate)
         return candidates
+
+    def video_info(self, reference: str) -> Candidate:
+        """Resolve a YouTube URL/id to metadata (manual add-to-cart flow)."""
+        video_id = youtube_video_id(reference)
+        if video_id is None:
+            raise DownloadError(
+                FailureReason.UNAVAILABLE, f"Not a YouTube video reference: {reference}"
+            )
+        url = f"https://www.youtube.com/watch?v={video_id}"
+        cmd = [
+            *self._ytdlp_command(),
+            "--no-playlist",
+            "--skip-download",
+            "--dump-single-json",
+            "--no-warnings",
+            *self._cookie_args(),
+            url,
+        ]
+        try:
+            proc = subprocess.run(
+                cmd,
+                capture_output=True,
+                text=True,
+                encoding="utf-8",
+                errors="replace",
+                timeout=self._search_timeout,
+                creationflags=_NO_WINDOW,
+            )
+        except (OSError, subprocess.TimeoutExpired) as exc:
+            raise DownloadError(FailureReason.NETWORK, f"video lookup failed: {exc}") from exc
+        if proc.returncode != 0:
+            raise DownloadError(_classify_error(proc.stderr), _tail(proc.stderr))
+        try:
+            payload = json.loads(proc.stdout)
+        except json.JSONDecodeError as exc:
+            raise DownloadError(
+                FailureReason.NETWORK, "yt-dlp returned invalid JSON"
+            ) from exc
+        candidate = _candidate_from_entry(payload)
+        if candidate is None:
+            raise DownloadError(FailureReason.UNAVAILABLE, "No video information found")
+        return candidate
 
     def download(
         self,
@@ -243,6 +278,22 @@ class Downloader:
 
 def _tail(text: str, limit: int = 800) -> str:
     return (text or "").strip()[-limit:]
+
+
+def _candidate_from_entry(entry: Any) -> Candidate | None:
+    if not isinstance(entry, dict):
+        return None
+    video_id = entry.get("id")
+    if not video_id:
+        return None
+    duration = entry.get("duration")
+    return Candidate(
+        video_id=str(video_id),
+        title=str(entry.get("title") or ""),
+        duration_s=round(float(duration)) if duration else None,
+        channel=str(entry.get("channel") or entry.get("uploader") or ""),
+        view_count=int(entry["view_count"]) if entry.get("view_count") else None,
+    )
 
 
 def _classify_error(stderr: str) -> FailureReason:

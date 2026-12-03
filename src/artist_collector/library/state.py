@@ -7,7 +7,7 @@ from datetime import UTC, datetime
 from pathlib import Path
 from typing import Any
 
-from ..models import Artist, CanonicalSong
+from ..models import Artist, CanonicalSong, CartSong
 
 _SCHEMA = """
 CREATE TABLE IF NOT EXISTS artists (
@@ -44,6 +44,21 @@ CREATE TABLE IF NOT EXISTS cache (
     key TEXT PRIMARY KEY,
     payload TEXT NOT NULL,
     fetched_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS cart (
+    id TEXT PRIMARY KEY,
+    artist_id TEXT DEFAULT '',
+    artist_name TEXT NOT NULL,
+    artist_note TEXT DEFAULT '',
+    norm_key TEXT NOT NULL,
+    title TEXT NOT NULL,
+    album TEXT DEFAULT '',
+    year INTEGER,
+    duration_s INTEGER,
+    rg_id TEXT DEFAULT '',
+    source TEXT DEFAULT 'discography',
+    youtube_id TEXT DEFAULT '',
+    added_at TEXT NOT NULL
 );
 """
 
@@ -186,6 +201,64 @@ class StateDB:
             )
             self._conn.commit()
 
+    # -- cart --------------------------------------------------------------
+
+    def add_cart(self, item: CartSong) -> bool:
+        """Add to the cart; returns False when the song is already present."""
+        with self._lock:
+            existing = self._conn.execute(
+                "SELECT 1 FROM cart WHERE lower(artist_name) = lower(?)"
+                " AND norm_key = ? LIMIT 1",
+                (item.artist_name, item.norm_key),
+            ).fetchone()
+            if existing:
+                return False
+            self._conn.execute(
+                "INSERT INTO cart (id, artist_id, artist_name, artist_note, norm_key, title,"
+                " album, year, duration_s, rg_id, source, youtube_id, added_at)"
+                " VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+                (
+                    item.id,
+                    item.artist_mbid,
+                    item.artist_name,
+                    item.artist_note,
+                    item.norm_key,
+                    item.title,
+                    item.album,
+                    item.year,
+                    item.duration_s,
+                    item.rg_id,
+                    item.source,
+                    item.youtube_id,
+                    _now(),
+                ),
+            )
+            self._conn.commit()
+        return True
+
+    def list_cart(self) -> list[CartSong]:
+        with self._lock:
+            rows = self._conn.execute(
+                "SELECT * FROM cart ORDER BY added_at, rowid"
+            ).fetchall()
+        return [_cart_from_row(row) for row in rows]
+
+    def remove_cart(self, ids: list[str]) -> None:
+        if not ids:
+            return
+        placeholders = ",".join("?" for _ in ids)
+        with self._lock:
+            self._conn.execute(
+                f"DELETE FROM cart WHERE id IN ({placeholders})",  # noqa: S608 - placeholders only
+                ids,
+            )
+            self._conn.commit()
+
+    def clear_cart(self) -> None:
+        with self._lock:
+            self._conn.execute("DELETE FROM cart")
+            self._conn.commit()
+
 
 def _song_from_row(row: sqlite3.Row) -> CanonicalSong:
     try:
@@ -203,4 +276,21 @@ def _song_from_row(row: sqlite3.Row) -> CanonicalSong:
         feature=row["feature"],
         rg_id=row["rg_id"] or "",
         flags=flags,
+    )
+
+
+def _cart_from_row(row: sqlite3.Row) -> CartSong:
+    return CartSong(
+        id=row["id"],
+        artist_mbid=row["artist_id"] or "",
+        artist_name=row["artist_name"],
+        artist_note=row["artist_note"] or "",
+        norm_key=row["norm_key"],
+        title=row["title"],
+        album=row["album"] or "",
+        year=row["year"],
+        duration_s=row["duration_s"],
+        rg_id=row["rg_id"] or "",
+        source=row["source"] or "discography",
+        youtube_id=row["youtube_id"] or "",
     )

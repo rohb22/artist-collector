@@ -48,6 +48,7 @@ class Artist(BaseModel):
     country: str = ""
     begin_year: str = ""
     end_year: str = ""
+    tags: list[str] = Field(default_factory=list)
 
     def label(self) -> str:
         bits = [self.name]
@@ -128,3 +129,22 @@ class ExcludedTrack(BaseModel):
     reason: ExclusionReason
     detail: str = ""
     canonical_id: str | None = None
+    duration_s: int | None = None
+    rg_id: str = ""
+
+
+class CartSong(BaseModel):
+    """A song picked for the download cart, across any number of artists."""
+
+    id: str
+    artist_mbid: str = ""
+    artist_name: str
+    artist_note: str = ""
+    norm_key: str
+    title: str
+    album: str = ""
+    year: int | None = None
+    duration_s: int | None = None
+    rg_id: str = ""
+    source: str = "discography"
+    youtube_id: str = ""

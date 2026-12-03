@@ -56,6 +56,12 @@ def map_release_group_type(primary: str | None, secondaries: list[str] | None) -
 
 def _artist_from_entry(entry: dict[str, Any]) -> Artist:
     life = entry.get("life-span") or {}
+    tags_sorted = sorted(
+        entry.get("tag-list") or [],
+        key=lambda tag: int(tag.get("count") or 0),
+        reverse=True,
+    )
+    tags = [str(tag.get("name")) for tag in tags_sorted[:5] if tag.get("name")]
     return Artist(
         mbid=str(entry.get("id", "")),
         name=str(entry.get("name") or ""),
@@ -65,6 +71,7 @@ def _artist_from_entry(entry: dict[str, Any]) -> Artist:
         country=str(entry.get("country") or ""),
         begin_year=str(life.get("begin") or "")[:4],
         end_year=str(life.get("end") or "")[:4],
+        tags=tags,
     )
 
 

@@ -158,6 +158,8 @@ def build_canonical(
                     album=raw.album,
                     reason=classification.category or ExclusionReason.DUPLICATE,
                     detail=detail,
+                    duration_s=raw.duration_s,
+                    rg_id=raw.rg_id,
                 )
             )
             continue
@@ -203,6 +205,8 @@ def build_canonical(
                         reason=ExclusionReason.DUPLICATE,
                         detail=f"also on {member.raw.album}",
                         canonical_id=song.id,
+                        duration_s=member.raw.duration_s,
+                        rg_id=member.raw.rg_id,
                     )
                 )
 

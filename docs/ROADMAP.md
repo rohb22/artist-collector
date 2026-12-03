@@ -2,7 +2,7 @@
 
 Phased build order. Each phase has a goal, a task checklist, and acceptance gates referencing the golden scenarios in `docs/SPEC.md` §7. Check tasks off (`- [x]`) in the same commit that lands them.
 
-**Current status:** Phases 0–3b complete: CLI, GUI, the folder build, and the single-file portable exe are all verified end-to-end (G8 green; portable exe: lone-file copy → first-run runtime bootstrap → real download). Remaining: Phase 4 (songwriter mode) and optional polish.
+**Current status:** Phases 0–3c complete: CLI, GUI, folder build, portable exe, artist picker, cross-artist cart, manual song add, and app icon/version metadata are all verified end-to-end. Remaining: Phase 4 (songwriter mode) and optional polish.
 
 ---
 
@@ -86,6 +86,20 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 - [x] `scripts/build-portable.ps1` — PyInstaller **onefile, windowed**
 - [x] Verified: lone exe copied to an empty folder, fresh data dir, bootstrap + real download, GUI launch
 - [ ] Optional: code signing to remove SmartScreen warnings
+
+---
+
+## Phase 3c — Artist picker, cart, manual songs, icon
+
+**Goal:** browse several artists before downloading, like a shopping cart.
+
+- [x] Artist disambiguation dialog with metadata + release preview (same-name artists)
+- [x] Persistent cart (SQLite) with add/remove/clear and dedupe
+- [x] Add checked songs and cherry-picked excluded tracks to the cart
+- [x] Manual song add (YouTube search or pasted URL) into the cart
+- [x] Cart downloads grouped per artist folder; same-name artists get disambiguated folders
+- [x] App icon + Windows version metadata embedded in both builds
+- [x] Verified on the packaged exe (cart smoke, self-test, version metadata, GUI launch)
 
 ---
 

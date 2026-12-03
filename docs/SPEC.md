@@ -289,6 +289,31 @@ Single-window app: search bar → artist card (name, years, stats) → song tabl
 
 ---
 
+### F13 — Artist picker (disambiguation)
+
+- When a search returns more than one plausible match (same exact name, or confidence gap < 15), the GUI shows a picker: name, type, country, years active, disambiguation note, top tags.
+- “Preview releases” fetches that candidate’s release groups (cached via MusicBrainz) so the user can recognise the artist before loading the full discography.
+- The chosen MusicBrainz artist becomes the session artist; same-name artists never merge.
+
+### F14 — Cart
+
+- A persistent cart (SQLite `cart` table) collects songs across artists: from canonical lists, cherry-picked excluded tracks, and manual entries. It survives restarts.
+- **Songs tab:** “Add checked to cart”. **Excluded tab:** per-row checkboxes + “Add checked to cart” — no need to flip global `--keep` settings to grab one live B-side.
+- **Cart tab:** artist · song · album · source · status; remove selected, clear, download cart. Successful/skipped items leave the cart; failures stay for retry.
+- Downloads keep the established layout: one folder per artist, `Artist - Song.mp3`. Two distinct artists with the same display name get the artist note (country/years/disambiguation) appended to their folder names so they never mix.
+
+### F15 — Manual songs
+
+- “Add song…” accepts a free-text YouTube search (same yt-dlp helper) or a pasted video URL/id.
+- Pick a result, edit Artist/Title, then add to cart. Manual items are tagged with those values and stored under that artist’s folder; no album/cover metadata.
+
+### F16 — App identity
+
+- A generated multi-size icon (`assets/icon.ico`) is used in the window/taskbar and both executables.
+- Windows version metadata (`ProductName: Artist Collector`, version 0.1.0, FileDescription) is embedded via PyInstaller.
+
+---
+
 ## 6. Non-functional requirements
 
 | Area | Requirement |

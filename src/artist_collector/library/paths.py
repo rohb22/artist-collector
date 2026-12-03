@@ -2,10 +2,10 @@ from __future__ import annotations
 
 import re
 import unicodedata
-from collections import Counter
+from collections import Counter, defaultdict
 from pathlib import Path
 
-from ..models import CanonicalSong
+from ..models import CanonicalSong, CartSong
 
 _INVALID_CHARS = set('<>:"/\\|?*')
 _RESERVED_NAMES = (
@@ -62,4 +62,36 @@ def plan_targets(root: Path, artist_name: str, songs: list[CanonicalSong]) -> di
     for song in songs:
         album = song.album if counts[base_names[song.id]] > 1 else None
         targets[song.id] = build_song_path(root, artist_name, song.title, album)
+    return targets
+
+
+def plan_cart_targets(root: Path, items: list[CartSong]) -> dict[str, Path]:
+    """Plan paths for a multi-artist cart, keeping one folder per artist.
+
+    Two distinct artists with the same display name get the artist note (country,
+    years, or MusicBrainz disambiguation) appended so their folders never merge.
+    """
+    groups: dict[str, list[CartSong]] = defaultdict(list)
+    for item in items:
+        key = item.artist_mbid or f"name:{item.artist_name.casefold()}"
+        groups[key].append(item)
+
+    base_names = {
+        key: sanitize_component(group[0].artist_name) for key, group in groups.items()
+    }
+    collisions = Counter(base_names.values())
+
+    targets: dict[str, Path] = {}
+    for key, group in groups.items():
+        folder_name = base_names[key]
+        if collisions[folder_name] > 1:
+            note = group[0].artist_note or (
+                group[0].artist_mbid[-6:] if group[0].artist_mbid else ""
+            )
+            if note:
+                folder_name = f"{folder_name} ({sanitize_component(note, 24)})"
+        title_counts = Counter(sanitize_component(item.title) for item in group)
+        for item in group:
+            album = item.album if title_counts[sanitize_component(item.title)] > 1 else None
+            targets[item.id] = build_song_path(root, folder_name, item.title, album)
     return targets

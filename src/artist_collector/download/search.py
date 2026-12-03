@@ -5,6 +5,7 @@ import logging
 import math
 import re
 from dataclasses import dataclass
+from urllib.parse import parse_qs, urlparse
 
 from ..filter.normalize import normalize
 
@@ -37,6 +38,29 @@ _UNEXPECTED_VARIANTS = (
     "slowed",
     "sped up",
 )
+
+_VIDEO_ID = re.compile(r"[A-Za-z0-9_-]{11}")
+
+
+def youtube_video_id(text: str) -> str | None:
+    """Extract a YouTube video id from a URL, or accept a bare 11-character id."""
+    stripped = (text or "").strip()
+    if _VIDEO_ID.fullmatch(stripped):
+        return stripped
+
+    parsed = urlparse(stripped if "://" in stripped else f"https://{stripped}")
+    host = (parsed.hostname or "").lower()
+    candidate = ""
+    if host in {"youtu.be", "www.youtu.be"}:
+        candidate = parsed.path.lstrip("/").split("/")[0]
+    elif host.endswith("youtube.com") or host.endswith("youtube-nocookie.com"):
+        if parsed.path == "/watch":
+            candidate = (parse_qs(parsed.query).get("v") or [""])[0]
+        else:
+            parts = [part for part in parsed.path.split("/") if part]
+            if len(parts) >= 2 and parts[0] in {"shorts", "embed", "live"}:
+                candidate = parts[1]
+    return candidate if _VIDEO_ID.fullmatch(candidate) else None
 
 
 @dataclass(frozen=True)

@@ -22,31 +22,37 @@ def rank_candidates(query: str, candidates: list[Artist]) -> list[Artist]:
     return sorted(candidates, key=sort_key, reverse=True)
 
 
+def search_candidates(query: str, client: MBClient) -> list[Artist]:
+    cleaned = query.strip()
+    if not cleaned:
+        raise ArtistNotFound("Please enter an artist name.")
+    results = client.search_artists(cleaned)
+    if not results:
+        raise ArtistNotFound(f'No artist found for "{cleaned}".')
+    return rank_candidates(cleaned, results)
+
+
+def needs_disambiguation(query: str, ranked: list[Artist]) -> bool:
+    if len(ranked) <= 1:
+        return False
+    top = ranked[0]
+    exact = [artist for artist in ranked if normalize_key(artist.name) == normalize_key(query)]
+    confident = (
+        top.score >= 85
+        and len(exact) <= 1
+        and top.score - ranked[1].score >= 15
+    )
+    return not confident
+
+
 def resolve(
     query: str,
     client: MBClient,
     chooser: Callable[[list[Artist]], Artist] | None = None,
     auto: bool = False,
 ) -> Artist:
-    cleaned = query.strip()
-    if not cleaned:
-        raise ArtistNotFound("Please enter an artist name.")
-
-    results = client.search_artists(cleaned)
-    if not results:
-        raise ArtistNotFound(f'No artist found for "{cleaned}".')
-
-    ranked = rank_candidates(cleaned, results)
+    ranked = search_candidates(query, client)
     top = ranked[0]
-    if auto or len(ranked) == 1:
-        return top
-
-    exact = [artist for artist in ranked if normalize_key(artist.name) == normalize_key(cleaned)]
-    confident = (
-        top.score >= 85
-        and len(exact) <= 1
-        and top.score - ranked[1].score >= 15
-    )
-    if confident or chooser is None:
+    if auto or not needs_disambiguation(query, ranked) or chooser is None:
         return top
     return chooser(ranked)

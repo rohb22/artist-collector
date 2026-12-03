@@ -9,9 +9,9 @@ from pathlib import Path
 from artist_collector.config import Config
 from artist_collector.download.search import Candidate
 from artist_collector.http import ReleaseRef
-from artist_collector.library.paths import plan_targets
+from artist_collector.library.paths import plan_cart_targets, plan_targets
 from artist_collector.library.state import StateDB
-from artist_collector.models import Artist, RawTrack, ReleaseGroup, ReleaseGroupType
+from artist_collector.models import Artist, CartSong, RawTrack, ReleaseGroup, ReleaseGroupType
 from artist_collector.pipeline import Pipeline
 
 
@@ -153,4 +153,25 @@ def test_failure_is_isolated_and_retryable(tmp_path: Path) -> None:
     downloader.fail_titles.clear()
     retried = pipeline.download_songs(artist, state.failed_songs(artist.mbid), targets)
     assert retried[0].ok
+    state.close()
+
+
+def test_cart_manual_item_uses_chosen_youtube_video(tmp_path: Path) -> None:
+    pipeline, cfg, state, _client, _downloader = _setup(tmp_path)
+    item = CartSong(
+        id="cart-1",
+        artist_name="Test Artist",
+        norm_key="rare song",
+        title="Rare Song",
+        source="manual",
+        youtube_id="YvUsIq7mvjo",
+    )
+    targets = plan_cart_targets(cfg.output_root, [item])
+    outcomes = pipeline.download_cart([item], targets)
+
+    assert len(outcomes) == 1
+    assert outcomes[0].ok
+    expected = cfg.output_root / "Test Artist" / "Test Artist - Rare Song.mp3"
+    assert expected.exists()
+    assert state.last_success("cart-1") == expected
     state.close()

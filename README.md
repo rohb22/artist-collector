@@ -41,6 +41,10 @@ artist-collector download "Pink Floyd" --yes
 artist-collector download "Gorillaz" --select
 artist-collector download "Gorillaz" --only 1,3,5-8 --yes
 
+# GUI: search → choose the right artist (when names collide) → tick songs or
+# excluded tracks → "Add checked to cart" → browse the next artist → Cart tab →
+# "Download cart". "Add song…" adds any YouTube search result or URL manually.
+
 # Include categories that are excluded by default
 artist-collector download "Nirvana" --keep live,remixes
 

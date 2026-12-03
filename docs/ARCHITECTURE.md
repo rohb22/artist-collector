@@ -76,7 +76,9 @@ ReleaseGroup(id, title, type_[album|single|ep|compilation|live|remix|soundtrack|
             first_release_date, source_rank)
 RawTrack(title, album_title, rg_type, release_date, duration_s?, position)
 CanonicalSong(id, artist_mbid, title, album, year, duration_s?, feature?, flags)
-ExcludedTrack(raw_title, album, reason: ExclusionReason, canonical_id?)
+ExcludedTrack(raw_title, album, reason: ExclusionReason, canonical_id?, duration_s?, rg_id?)
+CartSong(id, artist_mbid, artist_name, artist_note, norm_key, title, album, year,
+         duration_s?, rg_id?, source[discography|excluded|manual], youtube_id?)
 ```
 
 `ExclusionReason` enum: `REMIX, LIVE, ALT_RENDITION, SESSION, INSTRUMENTAL, DEMO, RE_RECORD, MEME, NON_SONG, DUPLICATE, COVER(songwriter mode)`
@@ -91,6 +93,9 @@ songs(id TEXT PK, artist_id TEXT, norm_key TEXT, title TEXT, album TEXT,
       year INTEGER, duration_s INTEGER, feature TEXT, flags TEXT)
 attempts(song_id TEXT, ts TEXT, ok INTEGER, youtube_id TEXT, error TEXT, path TEXT)
 cache(key TEXT PK, payload TEXT, fetched_at TEXT)   -- MusicBrainz responses, TTL 7d
+cart(id TEXT PK, artist_id TEXT, artist_name TEXT, artist_note TEXT, norm_key TEXT,
+     title TEXT, album TEXT, year INTEGER, duration_s INTEGER, rg_id TEXT,
+     source TEXT, youtube_id TEXT, added_at TEXT)
 ```
 
 ---

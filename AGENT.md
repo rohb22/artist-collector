@@ -89,6 +89,7 @@ tests/
   unit/
   golden/            # SPEC §7 acceptance scenarios, mocked externals
 scripts/             # build.ps1 (folder), build-portable.ps1 (onefile), fetch-ffmpeg.ps1, entry points
+assets/              # icon.png/icon.ico + Windows version metadata
 docs/
 ```
 

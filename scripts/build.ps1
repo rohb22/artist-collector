@@ -33,18 +33,26 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "yt-dlp helper build failed" }
 
     Write-Host "Building Artist Collector..."
+    $src = Join-Path $root "src"
+    $icon = Join-Path $root "assets\icon.ico"
+    $versionFile = Join-Path $root "assets\version_info.txt"
+    $entry = Join-Path $root "scripts\gui_entry.py"
+
     $arguments = @(
         "-m", "PyInstaller",
         "--noconfirm", "--clean", "--onedir",
         "--name", "ArtistCollector",
-        "--paths", "src",
+        "--paths", $src,
         "--add-binary", "$ffmpeg;.",
+        "--icon", $icon,
+        "--add-data", "$icon;.",
+        "--version-file", $versionFile,
         "--hidden-import", "PySide6.QtCore",
         "--hidden-import", "PySide6.QtGui",
         "--hidden-import", "PySide6.QtWidgets"
     )
     if (-not $Console) { $arguments += "--windowed" }
-    $arguments += "scripts\gui_entry.py"
+    $arguments += $entry
 
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }

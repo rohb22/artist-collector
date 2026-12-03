@@ -18,18 +18,26 @@ try {
     New-Item -ItemType Directory -Force "dist\portable" | Out-Null
     New-Item -ItemType Directory -Force "build\portable" | Out-Null
 
+    $src = Join-Path $root "src"
+    $icon = Join-Path $root "assets\icon.ico"
+    $versionFile = Join-Path $root "assets\version_info.txt"
+    $entry = Join-Path $root "scripts\gui_entry.py"
+
     $arguments = @(
         "-m", "PyInstaller",
         "--noconfirm", "--clean", "--onefile", "--windowed",
         "--name", "ArtistCollector",
-        "--paths", "src",
+        "--paths", $src,
+        "--icon", $icon,
+        "--add-data", "$icon;.",
+        "--version-file", $versionFile,
         "--hidden-import", "PySide6.QtCore",
         "--hidden-import", "PySide6.QtGui",
         "--hidden-import", "PySide6.QtWidgets",
         "--distpath", "dist\portable",
         "--workpath", "build\portable",
         "--specpath", "build\portable",
-        "scripts\gui_entry.py"
+        $entry
     )
     & $Python @arguments
     if ($LASTEXITCODE -ne 0) { throw "PyInstaller failed" }
