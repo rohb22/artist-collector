@@ -1,0 +1,51 @@
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[project]
+name = "artist-collector"
+version = "0.1.0"
+description = "Type an artist; get their canonical discography as tagged MP3s."
+readme = "README.md"
+requires-python = ">=3.11"
+authors = [{ name = "Artist Collector contributors" }]
+license = { text = "MIT" }
+dependencies = [
+    "yt-dlp>=2024.8.6",
+    "musicbrainzngs>=0.7.1",
+    "mutagen>=1.47.0",
+    "typer>=0.12.3",
+    "rich>=13.7.0",
+    "pydantic>=2.7.0",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest>=8.2.0",
+    "ruff>=0.5.0",
+    "mypy>=1.10.0",
+]
+
+[project.scripts]
+artist-collector = "artist_collector.cli:app"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/artist_collector"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+addopts = "-q"
+
+[tool.ruff]
+line-length = 100
+target-version = "py311"
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "W"]
+
+[tool.mypy]
+python_version = "3.11"
+files = ["src"]
+check_untyped_defs = true
+no_implicit_optional = true
+ignore_missing_imports = true
