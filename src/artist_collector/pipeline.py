@@ -46,7 +46,10 @@ class Pipeline:
         self.cfg = cfg
         self.state = state
         self.client = client or MBClient(cache=state)
-        self.downloader = downloader or Downloader()
+        self.downloader = downloader or Downloader(
+            cookies_from_browser=cfg.cookies_from_browser,
+            cookies_file=cfg.cookies_file,
+        )
 
     # -- resolution & canonical tracklist ---------------------------------
 
@@ -120,7 +123,11 @@ class Pipeline:
                 self.state.record_attempt(
                     song.id, False, None, FailureReason.NO_MATCH.value, message, None
                 )
-                return DownloadOutcome(song=song, ok=False, error=message)
+                return DownloadOutcome(
+                    song=song,
+                    ok=False,
+                    error=f"{FailureReason.NO_MATCH.value}: {message}",
+                )
 
             candidate, score = best
             path = self.downloader.download(candidate, target, artist_name, song)

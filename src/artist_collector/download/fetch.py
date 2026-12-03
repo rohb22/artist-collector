@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import logging
+import os
 import shutil
 import subprocess
 import sys
@@ -26,12 +27,44 @@ class DownloadError(Exception):
         self.reason = reason
 
 
+def find_ffmpeg() -> Path | None:
+    """Locate ffmpeg: env override, bundled app dir (PyInstaller), then PATH."""
+    override = os.environ.get("ARTIST_COLLECTOR_FFMPEG")
+    if override:
+        candidate = Path(override)
+        if candidate.is_file():
+            return candidate
+    bundle_root = getattr(sys, "_MEIPASS", None)
+    if bundle_root:
+        bundled = Path(bundle_root) / "ffmpeg.exe"
+        if bundled.is_file():
+            return bundled
+    located = shutil.which("ffmpeg")
+    return Path(located) if located else None
+
+
 class Downloader:
     """Search + download via yt-dlp subprocesses (never in-process, always isolated)."""
 
-    def __init__(self, python: str | None = None, search_timeout_s: int = 120) -> None:
+    def __init__(
+        self,
+        python: str | None = None,
+        search_timeout_s: int = 120,
+        cookies_from_browser: str = "",
+        cookies_file: str = "",
+    ) -> None:
         self._python = python or sys.executable
         self._search_timeout = search_timeout_s
+        self._cookies_from_browser = cookies_from_browser.strip()
+        self._cookies_file = cookies_file.strip()
+
+    def _cookie_args(self) -> list[str]:
+        args: list[str] = []
+        if self._cookies_from_browser:
+            args += ["--cookies-from-browser", self._cookies_from_browser]
+        if self._cookies_file:
+            args += ["--cookies", self._cookies_file]
+        return args
 
     def search(self, artist: str, title: str, depth: int = 5) -> list[Candidate]:
         query = f"ytsearch{depth}:{artist} {title} audio"
@@ -44,6 +77,7 @@ class Downloader:
             "--dump-single-json",
             "--no-warnings",
             "--ignore-errors",
+            *self._cookie_args(),
         ]
         try:
             proc = subprocess.run(
@@ -92,7 +126,8 @@ class Downloader:
         artist_name: str,
         song: CanonicalSong,
     ) -> Path:
-        if shutil.which("ffmpeg") is None:
+        ffmpeg = find_ffmpeg()
+        if ffmpeg is None:
             raise DownloadError(
                 FailureReason.CONVERT_ERROR, "ffmpeg is not installed or not on PATH"
             )
@@ -110,11 +145,14 @@ class Downloader:
             "mp3",
             "--audio-quality",
             "0",
+            "--ffmpeg-location",
+            str(ffmpeg),
             "--embed-metadata",
             "--embed-thumbnail",
             "--no-warnings",
             "-o",
             template,
+            *self._cookie_args(),
             url,
         ]
         try:
@@ -130,7 +168,15 @@ class Downloader:
             raise DownloadError(FailureReason.NETWORK, f"download failed: {exc}") from exc
 
         if proc.returncode != 0:
-            raise DownloadError(_classify_error(proc.stderr), _tail(proc.stderr))
+            reason = _classify_error(proc.stderr)
+            if reason is FailureReason.BOT_CHECK:
+                raise DownloadError(
+                    reason,
+                    "YouTube asked to verify this client (bot check). Retry with"
+                    " --cookies-from-browser edge (or chrome/firefox), or pass a"
+                    " cookies.txt file with --cookies.",
+                )
+            raise DownloadError(reason, _tail(proc.stderr))
 
         target = destination.with_suffix(".mp3")
         if not target.exists():
@@ -155,6 +201,8 @@ def _tail(text: str, limit: int = 800) -> str:
 
 def _classify_error(stderr: str) -> FailureReason:
     text = (stderr or "").lower()
+    if "sign in to confirm" in text or "not a bot" in text:
+        return FailureReason.BOT_CHECK
     if "ffmpeg" in text or "postprocessing" in text or "conversion" in text:
         return FailureReason.CONVERT_ERROR
     if "age" in text and ("restrict" in text or "confirm" in text):

@@ -11,7 +11,7 @@ Artist Collector is a Windows tool (CLI first, GUI later) that:
 5. Drops everything into `<Music>\Artist Collector\<Artist Name>\`, files named `Artist - Song.mp3`.
 6. Remembers what it already downloaded — re-runs are instant.
 
-> **Status: specification stage.** No code yet. These documents are the source of truth for what gets built.
+> **Status: MVP.** CLI and desktop GUI are implemented and tested. Windows packaging (single `.exe`) is the next milestone. The docs remain the source of truth for behavior.
 
 | Document | What's inside |
 |---|---|
@@ -48,7 +48,16 @@ artist-collector download "Nirvana" --keep live,remixes
 artist-collector retry-failed "Pink Floyd"
 ```
 
-**Requirements:** Python 3.11+ and `ffmpeg` on `PATH` (e.g. `winget install Gyan.FFmpeg`). Output goes to `%USERPROFILE%\Music\Artist Collector\<Artist>\` by default (`--output` to change it).
+### Desktop app
+
+```powershell
+.venv\Scripts\python -m pip install -e ".[gui]"
+.venv\Scripts\artist-collector-gui.exe
+```
+
+Same engine as the CLI, with a checkbox song table, an **Excluded** tab showing why each track was filtered, live per-song progress, **Retry failed**, and a settings dialog for the output folder and `--keep`-style rules.
+
+**Requirements:** Python 3.11+ and `ffmpeg` on `PATH` (e.g. `winget install Gyan.FFmpeg`), plus PySide6 for the GUI (`.[gui]` extra). Output goes to `%USERPROFILE%\Music\Artist Collector\<Artist>\` by default (`--output` to change it).
 
 ## Development
 
@@ -59,6 +68,13 @@ python -m venv .venv
 .venv\Scripts\python -m ruff check .
 .venv\Scripts\python -m mypy
 ```
+
+## Troubleshooting
+
+- **`BOT_CHECK` / "Sign in to confirm you're not a bot"** — YouTube sometimes demands verification. Sign in to YouTube in Edge or Chrome, then run with `--cookies-from-browser edge` (or set it in the GUI settings). Alternatively export `cookies.txt` and pass `--cookies path\to\cookies.txt`.
+- **ffmpeg not found** — install ffmpeg (`winget install Gyan.FFmpeg`) or point `ARTIST_COLLECTOR_FFMPEG` at `ffmpeg.exe`. The packaged build bundles its own copy.
+- **Age-restricted videos** — not supported in v1; they are recorded as `AGE_RESTRICTED` failures.
+- **A song matched but the wrong version downloaded** — run `retry-failed` after lowering `--min-score`, or inspect the excluded report; the duration guardrail rejects mismatched lengths.
 
 ## Legal note
 

@@ -24,6 +24,9 @@ output/
 *.mp3
 *.log
 
+# Local packaging inputs (portable ffmpeg is fetched by scripts/fetch-ffmpeg.ps1)
+vendor/
+
 # OS
 Thumbs.db
 .DS_Store

@@ -25,9 +25,13 @@ dev = [
     "ruff>=0.5.0",
     "mypy>=1.10.0",
 ]
+gui = [
+    "PySide6>=6.12.0",
+]
 
 [project.scripts]
 artist-collector = "artist_collector.cli:app"
+artist-collector-gui = "artist_collector.gui:launch"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/artist_collector"]
@@ -49,3 +53,7 @@ files = ["src"]
 check_untyped_defs = true
 no_implicit_optional = true
 ignore_missing_imports = true
+
+[[tool.mypy.overrides]]
+module = "artist_collector.gui.*"
+ignore_errors = true

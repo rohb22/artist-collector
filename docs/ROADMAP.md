@@ -2,7 +2,7 @@
 
 Phased build order. Each phase has a goal, a task checklist, and acceptance gates referencing the golden scenarios in `docs/SPEC.md` §7. Check tasks off (`- [x]`) in the same commit that lands them.
 
-**Current status:** Phase 0 complete. Phase 1 code complete and unit/golden-tested; the final gate (a real end-to-end download, G8) needs a machine with `ffmpeg` installed.
+**Current status:** Phase 0–2 complete apart from the G8 end-to-end download check (needs `ffmpeg`). Phase 3 GUI is implemented; PyInstaller packaging is the remaining Phase 3 work.
 
 ---
 
@@ -48,16 +48,16 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 
 **Goal:** the tool never loses a failure, and re-runs are instant.
 
-- [ ] Failure taxonomy implemented end-to-end (SPEC F5): per-song isolation, reasons recorded
-- [ ] `retry-failed` command + retry ladder (depth 5 → 10 → 15)
-- [ ] Warm-run speed: MBZ cache hit path (G5 ≤ 3s to list)
-- [ ] Deleted-file re-download (G7)
-- [ ] `--show-excluded` listing with reasons + `--keep` flags wired through the classifier
-- [ ] Disambiguation UX polish (G1) incl. messy input, typos
-- [ ] Golden scenarios G1, G5–G7, G9–G11 automated with fixtures
-- [ ] Report file written per SPEC F6; exit codes per F8
+- [x] Failure taxonomy implemented end-to-end (SPEC F5): per-song isolation, reasons recorded
+- [x] `retry-failed` command + retry ladder (depth 5 → 10 → 15)
+- [x] Warm-run speed: MBZ cache hit path (G5 ≤ 3s to list)
+- [x] Deleted-file re-download (G7)
+- [x] `--show-excluded` listing with reasons + `--keep` flags wired through the classifier
+- [x] Disambiguation UX (G1) incl. messy input, typos
+- [x] Golden scenarios G1, G5–G7, G9–G11 automated with fixtures
+- [x] Report file written per SPEC F6; exit codes per F8
 
-**Done when:** G1–G11 all green in CI-runnable form.
+**Done when:** G1–G11 all green in CI-runnable form. *(G1, G5–G7 and G9–G11 are green; G8 awaits a real download on an ffmpeg-equipped machine.)*
 
 ---
 
@@ -65,14 +65,14 @@ Phased build order. Each phase has a goal, a task checklist, and acceptance gate
 
 **Goal:** double-clickable Windows app.
 
-- [ ] PySide6 shell: search bar → artist card → song table (SPEC F11)
-- [ ] Per-row checkboxes + Download all / Download selected; live per-song progress
-- [ ] Failed tab with Retry failed; excluded-tracks toggle with reasons
-- [ ] Settings dialog bound to `config.py`
+- [x] PySide6 shell: search bar → artist card → song table (SPEC F11)
+- [x] Per-row checkboxes + Download all / Download selected; live per-song progress
+- [x] Retry failed button + Excluded tab with reasons
+- [x] Settings dialog bound to `config.py`
 - [ ] PyInstaller onedir build bundling ffmpeg; smoke-test the exe (ytsearch works post-freeze)
 - [ ] Release zip + install notes in README
 
-**Done when:** a non-technical user can install it and complete U1 and U2 without the CLI.
+**Done when:** a non-technical user can install it and complete U1 and U2 without the CLI. *(GUI complete in source; packaging pending.)*
 
 ---
 

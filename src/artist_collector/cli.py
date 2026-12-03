@@ -1,7 +1,7 @@
 from __future__ import annotations
 
 import logging
-import shutil
+import sys
 from collections import Counter
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
@@ -19,6 +19,7 @@ from rich.progress import (
 from rich.table import Table
 
 from .config import Config, logs_dir, parse_keep, state_path
+from .download.fetch import find_ffmpeg
 from .filter.dedupe import CanonicalResult
 from .library.paths import artist_folder, plan_targets
 from .library.report import write_report
@@ -40,6 +41,11 @@ err_console = Console(stderr=True)
 @app.callback()
 def _bootstrap() -> None:
     """Artist Collector — canonical discographies, no remixes, no duplicates."""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")  # type: ignore[union-attr]
+        except (AttributeError, OSError):
+            pass
     try:
         logs = logs_dir()
         logs.mkdir(parents=True, exist_ok=True)
@@ -100,9 +106,19 @@ def download(
     ),
     depth: int = typer.Option(5, "--depth", min=1, max=25, help="YouTube candidates per song"),
     min_score: float = typer.Option(0.55, "--min-score", min=0.0, max=1.0),
+    cookies_from_browser: str | None = typer.Option(
+        None,
+        "--cookies-from-browser",
+        help="Load YouTube cookies from a browser (edge, chrome, firefox, …)",
+    ),
+    cookies: str | None = typer.Option(
+        None, "--cookies", help="Path to a cookies.txt file for YouTube"
+    ),
 ) -> None:
     """Download an artist's canonical discography (or a selection of it)."""
-    pipeline, cfg = _make_pipeline(output, keep, depth, min_score)
+    pipeline, cfg = _make_pipeline(
+        output, keep, depth, min_score, cookies_from_browser, cookies
+    )
     try:
         artist, result = _fetch_canonical(pipeline, query, yes)
         _print_songs(result)
@@ -132,9 +148,15 @@ def retry_failed(
     yes: bool = typer.Option(False, "--yes", help="Auto-pick the best artist match"),
     depth: int = typer.Option(5, "--depth", min=1, max=25),
     min_score: float = typer.Option(0.55, "--min-score", min=0.0, max=1.0),
+    cookies_from_browser: str | None = typer.Option(
+        None, "--cookies-from-browser", help="Load YouTube cookies from a browser"
+    ),
+    cookies: str | None = typer.Option(None, "--cookies", help="Path to a cookies.txt file"),
 ) -> None:
     """Retry only the songs that failed for this artist."""
-    pipeline, cfg = _make_pipeline(output, keep, depth, min_score)
+    pipeline, cfg = _make_pipeline(
+        output, keep, depth, min_score, cookies_from_browser, cookies
+    )
     try:
         chooser = None if yes else _choose_artist
         try:
@@ -169,6 +191,8 @@ def _make_pipeline(
     keep: str | None,
     depth: int,
     min_score: float,
+    cookies_from_browser: str | None = None,
+    cookies_file: str | None = None,
 ) -> tuple[Pipeline, Config]:
     cfg = Config.load()
     if output:
@@ -181,6 +205,10 @@ def _make_pipeline(
             raise typer.Exit(3) from exc
     cfg.search_depth = depth
     cfg.min_score = min_score
+    if cookies_from_browser:
+        cfg.cookies_from_browser = cookies_from_browser
+    if cookies_file:
+        cfg.cookies_file = cookies_file
     state = StateDB(state_path())
     return Pipeline(cfg, state), cfg
 
@@ -309,10 +337,11 @@ def _choose_songs(
 
 
 def _ensure_ffmpeg() -> None:
-    if shutil.which("ffmpeg") is None:
+    if find_ffmpeg() is None:
         err_console.print(
-            "[red]ffmpeg was not found on PATH.[/] Install it"
-            " (e.g. [bold]winget install Gyan.FFmpeg[/]) and reopen the terminal."
+            "[red]ffmpeg was not found.[/] Install it"
+            " (e.g. [bold]winget install Gyan.FFmpeg[/]) or set"
+            " [bold]ARTIST_COLLECTOR_FFMPEG[/] to ffmpeg.exe."
         )
         raise typer.Exit(3)
 
@@ -344,10 +373,10 @@ def _execute(
 def _outcome_line(outcome: DownloadOutcome) -> str:
     title = outcome.song.title
     if outcome.skipped:
-        return f"[dim]·[/] {title} — already present"
+        return f"[dim]-[/] {title} — already present"
     if outcome.ok:
-        return f"[green]✓[/] {title} — downloaded"
-    return f"[red]✗[/] {title} — {outcome.error}"
+        return f"[green]OK[/] {title} — downloaded"
+    return f"[red]FAIL[/] {title} — {outcome.error}"
 
 
 def _finish(cfg: Config, artist: Artist, outcomes: list[DownloadOutcome]) -> None:
@@ -363,7 +392,7 @@ def _finish(cfg: Config, artist: Artist, outcomes: list[DownloadOutcome]) -> Non
     if failed:
         console.print("[red]Failures:[/]")
         for item in failed:
-            console.print(f"  ✗ {item.song.title} — {item.error}")
+            console.print(f"  - {item.song.title} — {item.error}")
 
     lines = [
         f"Downloaded: {len(done)}",

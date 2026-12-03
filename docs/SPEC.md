@@ -191,7 +191,9 @@ Rules of application:
 
 **Concurrency:** 2 parallel downloads max (configurable up to 4). Searches are serial. Be a polite crawler.
 
-**Failure taxonomy (recorded, never crashes the run):** `NO_MATCH`, `GEOBLOCKED`, `UNAVAILABLE`, `AGE_RESTRICTED` (known limitation, documented), `NETWORK`, `CONVERT_ERROR`. One song failing never stops the others.
+**Failure taxonomy (recorded, never crashes the run):** `NO_MATCH`, `GEOBLOCKED`, `UNAVAILABLE`, `AGE_RESTRICTED` (known limitation, documented), `BOT_CHECK` (YouTube sign-in verification; fix with cookies), `NETWORK`, `CONVERT_ERROR`. One song failing never stops the others.
+
+**Bot checks:** YouTube intermittently demands "sign in to confirm you're not a bot". The downloader supports loading cookies from a browser (`--cookies-from-browser edge`) or a `cookies.txt` file, records the failure as `BOT_CHECK`, and prints that guidance. Cookies are only used for YouTube requests.
 
 **Acceptance:** For `Daft Punk – Around the World` (metadata duration ~7:07), a 10-minute live upload is rejected by the duration guardrail even if it ranks first on title. For any song, no playlist video is ever downloaded.
 
@@ -247,6 +249,8 @@ Config file: `%APPDATA%\ArtistCollector\config.json`, overridable by CLI flags. 
 | `concurrency` | `2` | max 4 |
 | `keep` | `{}` | any of: remixes, live, acoustic, sessions, instrumentals, demos, interludes |
 | `prefer_rerecords` | `false` | off = keep earliest recording |
+| `cookies_from_browser` | `""` | e.g. `edge`, `chrome`, `firefox` — for YouTube bot checks |
+| `cookies_file` | `""` | path to a `cookies.txt` alternative |
 
 ---
 
@@ -258,6 +262,7 @@ artist-collector download "pink floyd"             # list → confirm → downlo
 artist-collector download "pink floyd" --select    # interactive checkboxes
 artist-collector download "pink floyd" --only 1,4,9-12 --yes
 artist-collector download "pink floyd" --keep live,remixes
+artist-collector download "pink floyd" --cookies-from-browser edge   # if YouTube asks for verification
 artist-collector retry-failed "pink floyd"
 artist-collector config get / set …
 ```

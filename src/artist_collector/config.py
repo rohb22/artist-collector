@@ -72,6 +72,8 @@ class Config(BaseModel):
     concurrency: int = 2
     keep: set[ExclusionReason] = Field(default_factory=set)
     prefer_rerecords: bool = False
+    cookies_from_browser: str = ""
+    cookies_file: str = ""
 
     @classmethod
     def load(cls, path: Path | None = None) -> Config:

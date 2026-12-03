@@ -52,6 +52,7 @@ Duplicate grouping key = normalized title (NFKC → lowercase → strip diacriti
 ## 5. Environment & commands
 
 - Python 3.11+ in a venv. Install for dev: `pip install -e ".[dev]"` (dev extras: `ruff`, `mypy`, `pytest`).
+- GUI (optional): `pip install -e ".[dev,gui]"`, then `artist-collector-gui`. The GUI reuses `Pipeline` unchanged — keep business logic out of `gui/`.
 - CLI entry point (planned): `artist-collector` (Typer). Run via `python -m artist_collector` during development.
 - `ffmpeg` must be on PATH (yt-dlp needs it for MP3 conversion + embedding). In dev, document this; for packaging, bundle it.
 - Tests: `pytest`. Golden scenarios from SPEC §7 live in `tests/golden/` as mocked end-to-end pipelines — any change to filtering or scoring must keep them green.

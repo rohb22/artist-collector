@@ -81,7 +81,7 @@ ExcludedTrack(raw_title, album, reason: ExclusionReason, canonical_id?)
 
 `ExclusionReason` enum: `REMIX, LIVE, ALT_RENDITION, SESSION, INSTRUMENTAL, DEMO, RE_RECORD, MEME, NON_SONG, DUPLICATE, COVER(songwriter mode)`
 
-`FailureReason` enum: `NO_MATCH, GEOBLOCKED, UNAVAILABLE, AGE_RESTRICTED, NETWORK, CONVERT_ERROR`
+`FailureReason` enum: `NO_MATCH, GEOBLOCKED, UNAVAILABLE, AGE_RESTRICTED, BOT_CHECK, NETWORK, CONVERT_ERROR`
 
 ### SQLite schema (`library.db`)
 
@@ -117,6 +117,7 @@ No other network calls exist in the system. No telemetry.
 4. **Tagging**: after download, `mutagen` sets title/artist/album/year definitively (yt-dlp embeds, but our metadata is the authoritative one), and embeds the RG front cover.
 5. **Retry ladder per song**: depth 5 → 10 → 15. A failed final attempt records `NO_MATCH` + reason; the run continues (never throws upward).
 6. **Isolation**: each download is a subprocess — a yt-dlp crash can't take down the app; it becomes a `FailureReason`.
+7. **Bot checks**: YouTube may answer "Sign in to confirm you're not a bot". Detected and recorded as `BOT_CHECK`; users pass `--cookies-from-browser <browser>` (yt-dlp extracts only YouTube cookies) or `--cookies path\to\cookies.txt`. Cookie flags are added to both search and download commands.
 
 ---
 
@@ -160,6 +161,7 @@ All paths via `pathlib`; long-path safety by keeping generated full paths ≤ 18
 | A "clean-looking" remix sneaking into results | Duration guardrail (30s) + hard-reject patterns + golden scenarios G9/G10 regression-test it |
 | Windows filename weirdness (reserved names, Unicode, long paths) | Central `sanitize()` unit-tested exhaustively, incl. `CON`, `AUX`, trailing dots, emoji titles |
 | yt-dlp breakage after YouTube changes | Pin a known-good version range; `pip install -U yt-dlp` is the documented fix |
+| YouTube bot-check ("Sign in to confirm you're not a bot") | `BOT_CHECK` failure reason + browser/file cookie support (`--cookies-from-browser`); verified fallback path in tests |
 
 ---
 
